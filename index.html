@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapas do Brasil — Visualizador Deep Zoom</title>
+  <title>Atlas Deep Zoom — Mapas do Brasil &amp; do Mundo</title>
   <style>
     * {
       box-sizing: border-box;
@@ -25,32 +25,22 @@
       height: 100%;
     }
 
-    .topbar {
+    .hud {
       position: fixed;
       top: 12px;
       left: 12px;
-      right: 68px;
-      z-index: 20;
+      z-index: 30;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      pointer-events: none;
-    }
-
-    .hud,
-    .nav-menu {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 12px;
-      background: rgba(15, 23, 42, 0.86);
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(10px);
       color: #f8fafc;
       border-radius: 10px;
       font-size: 13px;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
-      pointer-events: auto;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+      max-width: calc(100vw - 80px);
     }
 
     .hud h1 {
@@ -58,6 +48,8 @@
       font-weight: 600;
       letter-spacing: -0.01em;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .meta {
@@ -66,95 +58,381 @@
       white-space: nowrap;
     }
 
-    .nav-menu {
-      flex-wrap: wrap;
-    }
-
-    .nav-btn,
-    .hud button {
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.08);
-      color: #e2e8f0;
+    .hud-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
       padding: 5px 10px;
       border-radius: 7px;
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       white-space: nowrap;
+      transition: background 0.15s ease;
     }
 
-    .nav-btn:hover,
-    .hud button:hover {
-      background: rgba(255, 255, 255, 0.18);
-      color: #ffffff;
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
     }
 
-    .nav-btn.active {
+    .hud-btn.primary {
       background: #2563eb;
       border-color: #60a5fa;
-      color: #ffffff;
+    }
+
+    .hud-btn.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 62px;
+      left: 12px;
+      z-index: 25;
+      width: 340px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 80px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      color: #f8fafc;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .drawer.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+    }
+
+    .filters {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .filter-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      width: 100%;
+    }
+
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+    }
+
+    .pill.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .map-list {
+      overflow-y: auto;
+      padding: 8px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      padding: 0 4px 4px;
+    }
+
+    .group-items {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .map-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #f1f5f9;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .map-item:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .map-item.active {
+      background: rgba(37, 99, 235, 0.35);
+      border-color: #60a5fa;
+    }
+
+    .map-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .map-item-name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .badge.atual {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+    }
+
+    .badge.historico {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+
+    .map-item-sub {
+      font-size: 11px;
+      color: #94a3b8;
     }
 
     @media (max-width: 720px) {
-      .topbar {
-        right: 12px;
-      }
       .meta {
         display: none;
+      }
+      .drawer {
+        width: calc(100vw - 24px);
       }
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="hud">
-      <h1 id="map-title">Sistema Elétrico do Brasil</h1>
-      <span id="map-meta" class="meta">21.425 × 21.425 px</span>
-      <button id="btn-home" type="button">Resetar zoom</button>
-    </div>
-
-    <nav class="nav-menu" aria-label="Seleção de mapas">
-      <button class="nav-btn active" type="button" data-map="eletrico">Sistema Elétrico</button>
-      <button class="nav-btn" type="button" data-map="fisico">Mapa Físico</button>
-      <button class="nav-btn" type="button" data-map="carta-1821">Carta do Brasil (1821)</button>
-      <button class="nav-btn" type="button" data-map="costa-brasil">Costa do Brasil</button>
-    </nav>
+  <header class="hud">
+    <button id="btn-menu" class="hud-btn primary" type="button">☰ Mapas</button>
+    <h1 id="map-title">Sistema Elétrico do Brasil</h1>
+    <span id="map-meta" class="meta">21.425 × 21.425 px</span>
+    <button id="btn-home" class="hud-btn" type="button">Resetar zoom</button>
   </header>
+
+  <aside id="drawer" class="drawer">
+    <div class="filters">
+      <div class="filter-row" id="era-filters">
+        <span class="filter-label">Época</span>
+        <button class="pill active" type="button" data-era="todos">Todos</button>
+        <button class="pill" type="button" data-era="atual">Atualidade</button>
+        <button class="pill" type="button" data-era="historico">Históricos</button>
+      </div>
+      <div class="filter-row" id="region-filters">
+        <span class="filter-label">Categoria</span>
+        <button class="pill active" type="button" data-region="todos">Todas</button>
+        <button class="pill" type="button" data-region="brasil">Brasil</button>
+        <button class="pill" type="button" data-region="es">Espírito Santo</button>
+        <button class="pill" type="button" data-region="mundi">Mapas-Múndi</button>
+        <button class="pill" type="button" data-region="curiosos">Cidades &amp; Céu</button>
+      </div>
+    </div>
+    <div id="map-list" class="map-list"></div>
+  </aside>
 
   <div id="viewer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/openseadragon@5.0.0/build/openseadragon/openseadragon.min.js"></script>
   <script>
-    const MAPS = {
-      "eletrico": {
-        title: "Sistema Elétrico do Brasil",
-        meta: "21.425 × 21.425 px · 852 MB TIFF",
-        dzi: "mapa.dzi"
-      },
-      "fisico": {
-        title: "Mapa Físico do Brasil (Histórico)",
-        meta: "6.000 × 5.916 px · 101 MB TIFF",
-        dzi: "tiles/fisico.dzi"
-      },
-      "carta-1821": {
-        title: "Nova Carta do Brazil (1821)",
-        meta: "6.192 × 8.120 px · 144 MB TIFF",
-        dzi: "tiles/carta-1821.dzi"
-      },
-      "costa-brasil": {
-        title: "Costa do Brasil (Maranhão ao Prata)",
-        meta: "12.309 × 5.420 px · 191 MB TIFF",
-        dzi: "tiles/costa-brasil.dzi"
-      }
+    const REGION_LABELS = {
+      brasil: "Mapas do Brasil",
+      es: "Espírito Santo",
+      mundi: "Mapas-Múndi",
+      curiosos: "Cidades & Mapas Celestes"
     };
 
-    const initialKey = MAPS[location.hash.slice(1)] ? location.hash.slice(1) : "eletrico";
+    const MAPS = [
+      // Brasil - Atualidade
+      {
+        id: "eletrico",
+        title: "Sistema Elétrico do Brasil",
+        meta: "21.425 × 21.425 px · 852 MB TIFF",
+        region: "brasil",
+        era: "atual",
+        dzi: "mapa.dzi"
+      },
+      {
+        id: "brasil-politico-ibge",
+        title: "Brasil Político (IBGE)",
+        meta: "Mapa oficial atual · IBGE",
+        region: "brasil",
+        era: "atual",
+        dzi: "tiles/brasil-politico-ibge.dzi"
+      },
+      // Espírito Santo - Atualidade & Histórico
+      {
+        id: "es-politico-ibge",
+        title: "Espírito Santo Político (IBGE)",
+        meta: "Municípios e limites · IBGE",
+        region: "es",
+        era: "atual",
+        dzi: "tiles/es-politico-ibge.dzi"
+      },
+      {
+        id: "es-fisico-ibge",
+        title: "Espírito Santo Físico (IBGE)",
+        meta: "Relevo e hidrografia · IBGE",
+        region: "es",
+        era: "atual",
+        dzi: "tiles/es-fisico-ibge.dzi"
+      },
+      {
+        id: "vitoria-es-1767",
+        title: "Vila da Vitória — Capitania do ES",
+        meta: "7.260 × 5.482 px · 114 MB TIFF (LOC)",
+        region: "es",
+        era: "historico",
+        dzi: "tiles/vitoria-es-1767.dzi"
+      },
+      // Brasil - Históricos
+      {
+        id: "fisico",
+        title: "Mapa Físico do Brasil (Histórico)",
+        meta: "6.000 × 5.916 px · 102 MB TIFF (LOC)",
+        region: "brasil",
+        era: "historico",
+        dzi: "tiles/fisico.dzi"
+      },
+      {
+        id: "carta-1821",
+        title: "Nova Carta do Brazil (1821)",
+        meta: "6.192 × 8.120 px · 144 MB TIFF (LOC)",
+        region: "brasil",
+        era: "historico",
+        dzi: "tiles/carta-1821.dzi"
+      },
+      {
+        id: "costa-brasil",
+        title: "Costa do Brasil (Maranhão ao Prata)",
+        meta: "12.309 × 5.420 px · 191 MB TIFF (LOC)",
+        region: "brasil",
+        era: "historico",
+        dzi: "tiles/costa-brasil.dzi"
+      },
+      {
+        id: "rio-imperial",
+        title: "Rio de Janeiro Imperial (Distritos)",
+        meta: "17.228 × 12.893 px · 635 MB TIFF (LOC)",
+        region: "brasil",
+        era: "historico",
+        dzi: "tiles/rio-imperial.dzi"
+      },
+      // Mapas-Múndi - Históricos
+      {
+        id: "fra-mauro-1459",
+        title: "Mapa de Fra Mauro (c. 1459)",
+        meta: "16.384 × 16.384 px · Sul no topo",
+        region: "mundi",
+        era: "historico",
+        dzi: "tiles/fra-mauro-1459.dzi"
+      },
+      {
+        id: "genoves-1457",
+        title: "Mapa Genovês do Mundo (1457)",
+        meta: "10.465 × 6.763 px · 202 MB TIFF (LOC)",
+        region: "mundi",
+        era: "historico",
+        dzi: "tiles/genoves-1457.dzi"
+      },
+      {
+        id: "carta-marina",
+        title: "Carta Marina — Escandinávia (1539)",
+        meta: "5.016 × 3.715 px · Monstros marinhos",
+        region: "mundi",
+        era: "historico",
+        dzi: "tiles/carta-marina.dzi"
+      },
+      {
+        id: "urbano-monte-1587",
+        title: "Planisfério de Urbano Monte (1587)",
+        meta: "3.000 × 3.004 px · Polo Norte no centro",
+        region: "mundi",
+        era: "historico",
+        dzi: "tiles/urbano-monte-1587.dzi"
+      },
+      // Cidades & Céu - Históricos
+      {
+        id: "paris-turgot",
+        title: "Plan de Turgot — Paris (1739)",
+        meta: "9.080 × 6.920 px · Vista 3D pré-revolução",
+        region: "curiosos",
+        era: "historico",
+        dzi: "tiles/paris-turgot.dzi"
+      },
+      {
+        id: "globo-celeste",
+        title: "Gomos de Globo Celeste (LOC)",
+        meta: "15.216 × 6.055 px · 264 MB TIFF",
+        region: "curiosos",
+        era: "historico",
+        dzi: "tiles/globo-celeste.dzi"
+      },
+      {
+        id: "planisferio-celeste",
+        title: "Planisfério Celeste (LOC)",
+        meta: "9.081 × 6.646 px · 173 MB TIFF",
+        region: "curiosos",
+        era: "historico",
+        dzi: "tiles/planisferio-celeste.dzi"
+      }
+    ];
+
+    const mapById = Object.fromEntries(MAPS.map((m) => [m.id, m]));
+    const initialId = mapById[location.hash.slice(1)] ? location.hash.slice(1) : "eletrico";
+    let currentId = initialId;
+    let filterEra = "todos";
+    let filterRegion = "todos";
 
     const viewer = OpenSeadragon({
       id: "viewer",
       prefixUrl: "https://cdn.jsdelivr.net/npm/openseadragon@5.0.0/build/openseadragon/images/",
-      tileSources: MAPS[initialKey].dzi,
+      tileSources: mapById[initialId].dzi,
       showNavigator: true,
       navigatorPosition: "BOTTOM_RIGHT",
       showNavigationControl: true,
@@ -172,41 +450,112 @@
       preload: true
     });
 
+    const drawer = document.getElementById("drawer");
+    const listEl = document.getElementById("map-list");
     const titleEl = document.getElementById("map-title");
     const metaEl = document.getElementById("map-meta");
-    const navButtons = document.querySelectorAll(".nav-btn");
 
-    function selectMap(key, pushHash = true) {
-      const cfg = MAPS[key];
+    if (window.innerWidth <= 720) {
+      drawer.classList.add("hidden");
+    }
+
+    function renderList() {
+      listEl.innerHTML = "";
+      const filtered = MAPS.filter((m) => {
+        if (filterEra !== "todos" && m.era !== filterEra) return false;
+        if (filterRegion !== "todos" && m.region !== filterRegion) return false;
+        return true;
+      });
+
+      const order = ["brasil", "es", "mundi", "curiosos"];
+      for (const region of order) {
+        const items = filtered.filter((m) => m.region === region);
+        if (!items.length) continue;
+
+        const section = document.createElement("section");
+        const heading = document.createElement("div");
+        heading.className = "group-title";
+        heading.textContent = REGION_LABELS[region];
+        section.appendChild(heading);
+
+        const container = document.createElement("div");
+        container.className = "group-items";
+
+        for (const item of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `map-item${item.id === currentId ? " active" : ""}`;
+          btn.innerHTML = `
+            <div class="map-item-top">
+              <span class="map-item-name">${item.title}</span>
+              <span class="badge ${item.era}">${item.era === "atual" ? "Atualidade" : "Histórico"}</span>
+            </div>
+            <div class="map-item-sub">${item.meta}</div>
+          `;
+          btn.addEventListener("click", () => {
+            selectMap(item.id);
+            if (window.innerWidth <= 720) drawer.classList.add("hidden");
+          });
+          container.appendChild(btn);
+        }
+
+        section.appendChild(container);
+        listEl.appendChild(section);
+      }
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="map-item-sub" style="padding:8px;">Nenhum mapa para este filtro.</div>';
+      }
+    }
+
+    function selectMap(id, pushHash = true) {
+      const cfg = mapById[id];
       if (!cfg) return;
+      currentId = id;
       titleEl.textContent = cfg.title;
       metaEl.textContent = cfg.meta;
-      document.title = `${cfg.title} — Mapas do Brasil`;
-      navButtons.forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.map === key);
-      });
-      if (pushHash && location.hash.slice(1) !== key) {
-        history.replaceState(null, "", `#${key}`);
+      document.title = `${cfg.title} — Atlas Deep Zoom`;
+      if (pushHash && location.hash.slice(1) !== id) {
+        history.replaceState(null, "", `#${id}`);
       }
       viewer.open(cfg.dzi);
+      renderList();
     }
 
-    if (initialKey !== "eletrico") {
-      selectMap(initialKey, false);
-    }
-
-    navButtons.forEach((btn) => {
-      btn.addEventListener("click", () => selectMap(btn.dataset.map));
+    document.querySelectorAll("#era-filters .pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterEra = btn.dataset.era;
+        document.querySelectorAll("#era-filters .pill").forEach((b) => b.classList.toggle("active", b === btn));
+        renderList();
+      });
     });
 
-    window.addEventListener("hashchange", () => {
-      const key = location.hash.slice(1);
-      if (MAPS[key]) selectMap(key, false);
+    document.querySelectorAll("#region-filters .pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterRegion = btn.dataset.region;
+        document.querySelectorAll("#region-filters .pill").forEach((b) => b.classList.toggle("active", b === btn));
+        renderList();
+      });
+    });
+
+    document.getElementById("btn-menu").addEventListener("click", () => {
+      drawer.classList.toggle("hidden");
     });
 
     document.getElementById("btn-home").addEventListener("click", () => {
       viewer.viewport.goHome();
     });
+
+    window.addEventListener("hashchange", () => {
+      const id = location.hash.slice(1);
+      if (mapById[id]) selectMap(id, false);
+    });
+
+    if (initialId !== "eletrico") {
+      selectMap(initialId, false);
+    } else {
+      renderList();
+    }
   </script>
 </body>
 </html>

@@ -14,7 +14,7 @@ OVERLAP = 1
 QUALITY = 88
 
 
-def build_dzi(source_tif: Path, dzi_name: str) -> None:
+def build_dzi(source_tif: Path, dzi_name: str, max_dim_cap: int | None = None) -> None:
     t0 = time.time()
     print(f"Abrindo {source_tif}...")
     with Image.open(source_tif) as src:
@@ -29,6 +29,13 @@ def build_dzi(source_tif: Path, dzi_name: str) -> None:
             img = src.convert("RGB")
         else:
             img = src.copy()
+
+    if max_dim_cap and max(width, height) > max_dim_cap:
+        scale = max_dim_cap / max(width, height)
+        width = max(1, round(width * scale))
+        height = max(1, round(height * scale))
+        print(f"Redimensionando para {width} x {height} (limite {max_dim_cap}px)...")
+        img = img.resize((width, height), Image.Resampling.LANCZOS)
 
     max_dim = max(width, height)
     max_level = math.ceil(math.log2(max_dim))
@@ -94,6 +101,7 @@ def build_dzi(source_tif: Path, dzi_name: str) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3:
-        build_dzi(Path(sys.argv[1]), sys.argv[2])
+        cap = int(sys.argv[3]) if len(sys.argv) >= 4 else None
+        build_dzi(Path(sys.argv[1]), sys.argv[2], cap)
     else:
         build_dzi(Path(r"c:\Users\julian\Documents\Dev\daily\ajudinha\MAPA_BRASIL.tif"), "mapa")
