@@ -1,29 +1,26 @@
-"""Generate a Deep Zoom Image (DZI) tile pyramid in WebP format from MAPA_BRASIL.tif."""
+"""Generate a Deep Zoom Image (DZI) tile pyramid in WebP format from a TIFF image."""
 
 import math
-import os
+import sys
 import time
 from pathlib import Path
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
 
-SOURCE_TIF = Path(r"c:\Users\julian\Documents\Dev\daily\ajudinha\MAPA_BRASIL.tif")
 OUT_DIR = Path(__file__).resolve().parent
-DZI_NAME = "mapa"
 TILE_SIZE = 512
 OVERLAP = 1
 QUALITY = 88
 
 
-def main() -> None:
+def build_dzi(source_tif: Path, dzi_name: str) -> None:
     t0 = time.time()
-    print(f"Abrindo {SOURCE_TIF}...")
-    with Image.open(SOURCE_TIF) as src:
+    print(f"Abrindo {source_tif}...")
+    with Image.open(source_tif) as src:
         width, height = src.size
         print(f"Dimensões originais: {width} x {height} ({src.mode})")
 
-        # Converte RGBA para RGB com fundo branco para tiles menores e nítidos
         if src.mode in ("RGBA", "LA", "PA"):
             bg = Image.new("RGB", src.size, (255, 255, 255))
             bg.paste(src, mask=src.split()[-1])
@@ -35,10 +32,11 @@ def main() -> None:
 
     max_dim = max(width, height)
     max_level = math.ceil(math.log2(max_dim))
-    files_dir = OUT_DIR / f"{DZI_NAME}_files"
+    dzi_path = OUT_DIR / f"{dzi_name}.dzi"
+    dzi_path.parent.mkdir(parents=True, exist_ok=True)
+    files_dir = OUT_DIR / f"{dzi_name}_files"
     files_dir.mkdir(parents=True, exist_ok=True)
 
-    # Escreve o descritor .dzi
     dzi_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<Image xmlns="http://schemas.microsoft.com/deepzoom/2008"\n'
@@ -48,13 +46,12 @@ def main() -> None:
         f'    <Size Width="{width}" Height="{height}"/>\n'
         f'</Image>\n'
     )
-    (OUT_DIR / f"{DZI_NAME}.dzi").write_text(dzi_xml, encoding="utf-8")
+    dzi_path.write_text(dzi_xml, encoding="utf-8")
 
     total_tiles = 0
     cur_img = img
     cur_w, cur_h = width, height
 
-    # Gera do nível máximo até o nível 0 reduzindo pela metade a cada passo
     for level in range(max_level, -1, -1):
         level_dir = files_dir / str(level)
         level_dir.mkdir(exist_ok=True)
@@ -92,8 +89,11 @@ def main() -> None:
             cur_w, cur_h = next_w, next_h
 
     elapsed = time.time() - t0
-    print(f"Concluído! {total_tiles} tiles gerados em {elapsed:.1f}s.")
+    print(f"Concluído [{dzi_name}]! {total_tiles} tiles gerados em {elapsed:.1f}s.")
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) >= 3:
+        build_dzi(Path(sys.argv[1]), sys.argv[2])
+    else:
+        build_dzi(Path(r"c:\Users\julian\Documents\Dev\daily\ajudinha\MAPA_BRASIL.tif"), "mapa")

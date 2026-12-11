@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapa do Sistema Elétrico do Brasil</title>
+  <title>Mapas do Brasil — Visualizador Deep Zoom</title>
   <style>
     * {
       box-sizing: border-box;
@@ -25,21 +25,31 @@
       height: 100%;
     }
 
-    .hud {
+    .topbar {
       position: fixed;
       top: 12px;
       left: 12px;
-      z-index: 10;
+      right: 68px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud,
+    .nav-menu {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 14px;
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(8px);
+      gap: 6px;
+      padding: 7px 12px;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(10px);
       color: #f8fafc;
       border-radius: 10px;
       font-size: 13px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
       pointer-events: auto;
     }
 
@@ -47,50 +57,104 @@
       font-size: 14px;
       font-weight: 600;
       letter-spacing: -0.01em;
+      white-space: nowrap;
     }
 
+    .meta {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .nav-menu {
+      flex-wrap: wrap;
+    }
+
+    .nav-btn,
     .hud button {
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.1);
-      color: #f8fafc;
-      padding: 4px 10px;
-      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 7px;
       font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
     }
 
+    .nav-btn:hover,
     .hud button:hover {
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
     }
 
-    .hud .hint {
-      color: #cbd5e1;
-      font-size: 12px;
+    .nav-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
     }
 
-    @media (max-width: 640px) {
-      .hud .hint {
+    @media (max-width: 720px) {
+      .topbar {
+        right: 12px;
+      }
+      .meta {
         display: none;
       }
     }
   </style>
 </head>
 <body>
-  <div class="hud">
-    <h1>Sistema Elétrico do Brasil</h1>
-    <button id="btn-home" type="button">Resetar zoom</button>
-    <span class="hint">Role para ampliar · Arraste para mover</span>
-  </div>
+  <header class="topbar">
+    <div class="hud">
+      <h1 id="map-title">Sistema Elétrico do Brasil</h1>
+      <span id="map-meta" class="meta">21.425 × 21.425 px</span>
+      <button id="btn-home" type="button">Resetar zoom</button>
+    </div>
+
+    <nav class="nav-menu" aria-label="Seleção de mapas">
+      <button class="nav-btn active" type="button" data-map="eletrico">Sistema Elétrico</button>
+      <button class="nav-btn" type="button" data-map="fisico">Mapa Físico</button>
+      <button class="nav-btn" type="button" data-map="carta-1821">Carta do Brasil (1821)</button>
+      <button class="nav-btn" type="button" data-map="costa-brasil">Costa do Brasil</button>
+    </nav>
+  </header>
 
   <div id="viewer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/openseadragon@5.0.0/build/openseadragon/openseadragon.min.js"></script>
   <script>
+    const MAPS = {
+      "eletrico": {
+        title: "Sistema Elétrico do Brasil",
+        meta: "21.425 × 21.425 px · 852 MB TIFF",
+        dzi: "mapa.dzi"
+      },
+      "fisico": {
+        title: "Mapa Físico do Brasil (Histórico)",
+        meta: "6.000 × 5.916 px · 101 MB TIFF",
+        dzi: "tiles/fisico.dzi"
+      },
+      "carta-1821": {
+        title: "Nova Carta do Brazil (1821)",
+        meta: "6.192 × 8.120 px · 144 MB TIFF",
+        dzi: "tiles/carta-1821.dzi"
+      },
+      "costa-brasil": {
+        title: "Costa do Brasil (Maranhão ao Prata)",
+        meta: "12.309 × 5.420 px · 191 MB TIFF",
+        dzi: "tiles/costa-brasil.dzi"
+      }
+    };
+
+    const initialKey = MAPS[location.hash.slice(1)] ? location.hash.slice(1) : "eletrico";
+
     const viewer = OpenSeadragon({
       id: "viewer",
       prefixUrl: "https://cdn.jsdelivr.net/npm/openseadragon@5.0.0/build/openseadragon/images/",
-      tileSources: "mapa.dzi",
+      tileSources: MAPS[initialKey].dzi,
       showNavigator: true,
       navigatorPosition: "BOTTOM_RIGHT",
       showNavigationControl: true,
@@ -106,6 +170,38 @@
       imageLoaderLimit: 8,
       immediateRender: true,
       preload: true
+    });
+
+    const titleEl = document.getElementById("map-title");
+    const metaEl = document.getElementById("map-meta");
+    const navButtons = document.querySelectorAll(".nav-btn");
+
+    function selectMap(key, pushHash = true) {
+      const cfg = MAPS[key];
+      if (!cfg) return;
+      titleEl.textContent = cfg.title;
+      metaEl.textContent = cfg.meta;
+      document.title = `${cfg.title} — Mapas do Brasil`;
+      navButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.map === key);
+      });
+      if (pushHash && location.hash.slice(1) !== key) {
+        history.replaceState(null, "", `#${key}`);
+      }
+      viewer.open(cfg.dzi);
+    }
+
+    if (initialKey !== "eletrico") {
+      selectMap(initialKey, false);
+    }
+
+    navButtons.forEach((btn) => {
+      btn.addEventListener("click", () => selectMap(btn.dataset.map));
+    });
+
+    window.addEventListener("hashchange", () => {
+      const key = location.hash.slice(1);
+      if (MAPS[key]) selectMap(key, false);
     });
 
     document.getElementById("btn-home").addEventListener("click", () => {
